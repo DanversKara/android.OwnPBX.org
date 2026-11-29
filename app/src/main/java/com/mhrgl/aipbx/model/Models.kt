@@ -389,6 +389,8 @@ data class ChatMessage(
     @SerializedName("msg_type") val msgType: String,
     @SerializedName("message") val message: String? = null,
     @SerializedName("attachment_url") val attachmentUrl: String? = null,
+    /** Length of an audio or push-to-talk clip, in milliseconds; 0 when the server did not say. */
+    @SerializedName("duration_ms") val durationMs: Int = 0,
     @SerializedName("file_name") val fileName: String? = null,
     @SerializedName("file_size") val fileSize: Long = 0,
     @SerializedName("mime_type") val mimeType: String? = null,

@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
  * key is held; the press and the release are two separate events the user controls, and
  * onClick only fires after both, by which time the recording would already have been missed.
  */
-class PttActivity : BaseActivity() {
+class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
 
     private lateinit var prefs: AppPreferences
     private val apiClient by lazy { ApiClient { prefs } }
@@ -143,11 +143,50 @@ class PttActivity : BaseActivity() {
             }
         }
 
+        ChatWebSocketManager.instance.addListener(this)
         loadChannels()
     }
 
+    /**
+     * A transmission arrived.
+     *
+     * Only clips on the channel being watched are played out loud. A PTT message on another
+     * channel is still stored and still counts as unread - it appears in the missed list -
+     * but playing every channel at once is how a radio becomes unusable.
+     *
+     * Own transmissions are skipped: the server echoes them back, and hearing yourself a
+     * second after speaking is disorienting.
+     */
+    override fun onNewMessage(message: com.mhrgl.aipbx.model.ChatMessage) {
+        if (message.msgType != "ptt") return
+        val url = message.attachmentUrl
+        if (url.isNullOrEmpty()) return
+        if (message.senderExt == prefs.extension) return
+        if (message.conversationId != selectedChannel?.id) return
+        if (recorder.isRecording) return   // half duplex: the floor is ours
+
+        PttTones.playIncoming()
+        playback.enqueue(
+            PttPlaybackQueue.Item(
+                url = absoluteUrl(url),
+                senderExt = message.senderExt,
+                senderName = message.senderName,
+            )
+        )
+    }
+
+    /**
+     * The server sends attachment paths relative to the portal; MediaPlayer needs a whole
+     * URL. Anything already absolute is left alone, so a deployment serving attachments
+     * from somewhere else keeps working.
+     */
+    private fun absoluteUrl(path: String): String =
+        if (path.startsWith("http://") || path.startsWith("https://")) path
+        else prefs.serverUrl.trimEnd('/') + "/" + path.trimStart('/')
+
     override fun onDestroy() {
         super.onDestroy()
+        ChatWebSocketManager.instance.removeListener(this)
         // A recording still running when the screen goes is abandoned, not sent: nobody
         // meant to transmit by leaving.
         recorder.cancel()
