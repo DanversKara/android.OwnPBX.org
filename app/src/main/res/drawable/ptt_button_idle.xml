@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The talk button at rest. A ring rather than a flat disc so the pressed state can fill
+     it: the change has to be obvious in peripheral vision, with the phone at waist height. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/ptt_idle" />
+    <stroke
+        android:width="4dp"
+        android:color="@color/ptt_idle_ring" />
+</shape>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transmitting. Red, because on a radio it means the channel is yours and everyone else
+     is listening - the one state a user must never be wrong about. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/ptt_recording" />
+    <stroke
+        android:width="6dp"
+        android:color="@color/ptt_recording_ring" />
+</shape>

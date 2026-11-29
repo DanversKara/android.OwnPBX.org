@@ -23,4 +23,16 @@
     <color name="dialpad_btn_pressed">#E2E8F0</color>
     <color name="dialpad_digit">#0F172A</color>
     <color name="dialpad_letters">#64748B</color>
+
+    <!-- Push to talk. Idle green and transmitting red are the radio convention; keeping it
+         means a user who has held a real handset already knows what the button is saying. -->
+    <color name="ptt_idle">#16A34A</color>
+    <color name="ptt_idle_ring">#86EFAC</color>
+    <color name="ptt_recording">#DC2626</color>
+    <color name="ptt_recording_ring">#FCA5A5</color>
+    <color name="ptt_receiving">#64748B</color>
+    <color name="ptt_receiving_ring">#CBD5E1</color>
+    <color name="ptt_online_dot">#16A34A</color>
+    <color name="ptt_dnd_dot">#DC2626</color>
+    <color name="ptt_offline_dot">#94A3B8</color>
 </resources>

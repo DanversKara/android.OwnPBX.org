@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Push to talk.
+
+  Laid out for one hand and a glance. The talk button is the bottom of the screen because it
+  is pressed without looking, often while doing something else, and a small button that has
+  to be aimed at defeats the point of a walkie-talkie. Everything above it is status: which
+  channel, who is on it, what was missed.
+
+  Built with the same plain header, named colours and MaterialComponents widgets as the rest
+  of this app. Material3 components and ?attr/textAppearance* would not resolve under
+  Theme.MaterialComponents, which is what this project's theme inherits from.
+-->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/pttRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_light">
+
+    <LinearLayout
+        android:id="@+id/pttHeader"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:background="@color/card_bg"
+        android:elevation="2dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/ui_back"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/text_primary" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="0dp"
+            android:text="@string/ptt_title"
+            android:textColor="@color/text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Channel and availability together: both answer "where am I, and can I be reached".
+         Changed rarely, but they have to be visible always. -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/pttChannelCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="10dp"
+        app:cardBackgroundColor="@color/card_bg"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="1dp"
+        app:layout_constraintTop_toBottomOf="@id/pttHeader"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <Spinner
+                android:id="@+id/pttChannelSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:contentDescription="@string/ptt_channel_hint" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="8dp">
+
+                <View
+                    android:id="@+id/pttAvailabilityDot"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/ptt_dot_online" />
+
+                <TextView
+                    android:id="@+id/pttAvailabilityLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/ptt_available"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/pttDndSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/ptt_dnd"
+                    android:textColor="@color/text_primary" />
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- What was missed while the app was closed or do-not-disturb was on. Hidden entirely
+         when there is nothing, rather than shown as an empty box the eye has to dismiss. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/pttMissedButton"
+        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="8dp"
+        android:minHeight="48dp"
+        android:visibility="gone"
+        app:icon="@drawable/ic_history"
+        app:layout_constraintTop_toBottomOf="@id/pttChannelCard"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- Who is on this channel, and whether they can hear it. -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/pttRoster"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:clipToPadding="false"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        app:layout_constraintTop_toBottomOf="@id/pttMissedButton"
+        app:layout_constraintBottom_toTopOf="@id/pttStatus"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- One line saying what the radio is doing: idle, who is speaking, or how long this
+         transmission has run. Deliberately one line that changes rather than several that
+         appear and vanish, so the eye always looks in the same place. -->
+    <TextView
+        android:id="@+id/pttStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:minHeight="32dp"
+        android:paddingBottom="8dp"
+        android:text="@string/ptt_idle"
+        android:textColor="@color/text_primary"
+        android:textSize="17sp"
+        app:layout_constraintBottom_toTopOf="@id/pttTalkButton"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- The button. Big, round, lowest on the screen so a thumb reaches it without the hand
+         moving. 200dp is about a thumb's travel arc. -->
+    <FrameLayout
+        android:id="@+id/pttTalkButton"
+        android:layout_width="200dp"
+        android:layout_height="200dp"
+        android:layout_marginBottom="32dp"
+        android:background="@drawable/ptt_button_idle"
+        android:clickable="true"
+        android:contentDescription="@string/ptt_hold_to_talk"
+        android:focusable="true"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <TextView
+            android:id="@+id/pttTalkLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="@string/ptt_hold_to_talk"
+            android:textColor="@android:color/white"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

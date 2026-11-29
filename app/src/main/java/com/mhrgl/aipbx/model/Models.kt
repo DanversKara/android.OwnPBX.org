@@ -447,3 +447,32 @@ data class GenericChatActionResponse(
 data class CallerIdOption(val number: String, val title: String, val isDefault: Boolean) {
     fun label(): String = if (title.isBlank()) number else "$number · $title"
 }
+
+/**
+ * Push-to-talk channels and availability, from /api/mobile/ptt.php.
+ *
+ * missedTotal is counted on the server from last_read_message_id, not tallied on the phone:
+ * a reinstall or a second handset must not forget, or invent, what was missed.
+ */
+data class PttChannel(
+    @SerializedName("id") val id: Int,
+    @SerializedName("title") val title: String = "",
+    @SerializedName("muted") val muted: Boolean = false,
+    @SerializedName("missed") val missed: Int = 0,
+    @SerializedName("members") val members: List<String> = emptyList()
+)
+
+data class PttStatusResponse(
+    @SerializedName("success") val success: Boolean = false,
+    @SerializedName("availability") val availability: String = "online",
+    @SerializedName("channels") val channels: List<PttChannel> = emptyList(),
+    @SerializedName("availability_by_extension") val availabilityByExtension: Map<String, String> = emptyMap(),
+    @SerializedName("missed_total") val missedTotal: Int = 0,
+    @SerializedName("error") val error: String? = null
+)
+
+data class PttAvailabilityResponse(
+    @SerializedName("success") val success: Boolean = false,
+    @SerializedName("availability") val availability: String = "online",
+    @SerializedName("error") val error: String? = null
+)

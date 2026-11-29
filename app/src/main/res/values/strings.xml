@@ -541,4 +541,24 @@
     <string name="dnd_until_off">Until I turn it off</string>
     <string name="dnd_minutes">%1$d min</string>
     <string name="dnd_hours">%1$d h</string>
+
+    <!-- Push to talk -->
+    <string name="ptt_title">Push to Talk</string>
+    <string name="ptt_hold_to_talk">HOLD\nTO TALK</string>
+    <string name="ptt_transmitting">Transmitting…</string>
+    <string name="ptt_idle">Ready</string>
+    <string name="ptt_channel_hint">Channel</string>
+    <string name="ptt_available">Available</string>
+    <string name="ptt_dnd">Do not disturb</string>
+    <string name="ptt_dnd_on">Do not disturb — transmissions are saved, not played</string>
+    <string name="ptt_speaking">%1$s is speaking</string>
+    <string name="ptt_sending">Sending…</string>
+    <string name="ptt_too_short">Too short — hold the button while you speak</string>
+    <string name="ptt_mic_failed">The microphone could not be opened</string>
+    <string name="ptt_send_failed">That transmission did not send</string>
+    <string name="ptt_no_channel">No channel selected</string>
+    <string name="ptt_no_channels">You are not on any push-to-talk channel yet</string>
+    <string name="ptt_missed">%1$d missed</string>
+    <string name="ptt_mic_permission">Push to talk needs the microphone</string>
+    <string name="ptt_offline">Not connected</string>
 </resources>

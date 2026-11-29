@@ -111,6 +111,13 @@
             android:turnScreenOn="true"
             android:excludeFromRecents="true" />
 
+        <!-- Push to talk: channels, the talk button, missed transmissions -->
+        <activity
+            android:name=".ui.PttActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+
         <!-- Own voicemail: list, listen, delete -->
         <activity
             android:name=".ui.VoicemailActivity"

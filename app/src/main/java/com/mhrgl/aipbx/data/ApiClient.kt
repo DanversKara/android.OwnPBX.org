@@ -895,6 +895,74 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         }
     }
 
+    /**
+     * Push-to-talk channels, availability and what was missed.
+     *
+     * The transmissions themselves travel over the chat socket; this answers only what the
+     * socket cannot - which conversations are channels, and how much was missed while the
+     * app was closed.
+     */
+    suspend fun pttChannels(
+        baseUrl: String,
+        token: String
+    ): Result<PttStatusResponse> = withContext(Dispatchers.IO) {
+        try {
+            val cleanUrl = baseUrl.trim().trimEnd('/')
+            val request = Request.Builder()
+                .url("$cleanUrl/api/mobile/ptt.php")
+                .addHeader("Authorization", "Bearer $token")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val result = gson.fromJson(body, PttStatusResponse::class.java)
+                if (response.isSuccessful && result != null && result.success) {
+                    Result.success(result)
+                } else {
+                    Result.failure(Exception(result?.error ?: "HTTP ${response.code}"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Records do-not-disturb over REST as well as the socket.
+     *
+     * Both write the same column. The socket is what makes the change instant for everyone
+     * else; this is what makes it stick when the socket happens to be down, which is
+     * precisely the moment someone reaches for do-not-disturb.
+     */
+    suspend fun setPttAvailability(
+        baseUrl: String,
+        token: String,
+        availability: String
+    ): Result<PttAvailabilityResponse> = withContext(Dispatchers.IO) {
+        try {
+            val cleanUrl = baseUrl.trim().trimEnd('/')
+            val payload = JSONObject().apply { put("availability", availability) }.toString()
+            val request = Request.Builder()
+                .url("$cleanUrl/api/mobile/ptt.php")
+                .addHeader("Authorization", "Bearer $token")
+                .post(payload.toRequestBody(jsonMediaType))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val result = gson.fromJson(body, PttAvailabilityResponse::class.java)
+                if (response.isSuccessful && result != null && result.success) {
+                    Result.success(result)
+                } else {
+                    Result.failure(Exception(result?.error ?: "HTTP ${response.code}"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun getFeatures(
         baseUrl: String,
         token: String
