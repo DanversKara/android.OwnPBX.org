@@ -54,6 +54,8 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
     private lateinit var availabilityDot: View
     private lateinit var availabilityLabel: TextView
     private lateinit var missedButton: MaterialButton
+    private lateinit var roster: androidx.recyclerview.widget.RecyclerView
+    private lateinit var rosterAdapter: PttRosterAdapter
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val ticker = Handler(Looper.getMainLooper())
@@ -68,7 +70,20 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
      */
     private var busy = false
 
-    private data class Channel(val id: Int, val title: String, val missed: Int)
+    companion object {
+        fun start(context: android.content.Context) =
+            context.startActivity(android.content.Intent(context, PttActivity::class.java))
+    }
+
+    private data class Channel(
+        val id: Int,
+        val title: String,
+        val missed: Int,
+        val members: List<String>,
+    )
+
+    /** ext -> display name, filled from the contact list the app already holds. */
+    private var memberNames: Map<String, String> = emptyMap()
 
     private val micPermission = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -103,6 +118,10 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
         availabilityDot = findViewById(R.id.pttAvailabilityDot)
         availabilityLabel = findViewById(R.id.pttAvailabilityLabel)
         missedButton = findViewById(R.id.pttMissedButton)
+        roster = findViewById(R.id.pttRoster)
+        rosterAdapter = PttRosterAdapter(prefs.extension.orEmpty())
+        roster.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
+        roster.adapter = rosterAdapter
 
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
 
@@ -172,6 +191,33 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
                 senderExt = message.senderExt,
                 senderName = message.senderName,
             )
+        )
+    }
+
+    /**
+     * Presence changed for somebody. The roster is redrawn from the socket's own view
+     * rather than patched in place: the manager already holds the authoritative set, and
+     * two copies of that state would be one too many.
+     */
+    override fun onPresence(extension: String, isOnline: Boolean) {
+        runOnUiThread { renderRoster() }
+    }
+
+    private fun renderRoster() {
+        val channel = selectedChannel ?: run {
+            rosterAdapter.submitList(emptyList())
+            return
+        }
+        val ws = ChatWebSocketManager.instance
+        rosterAdapter.submitList(
+            channel.members.map { ext ->
+                PttRosterAdapter.Member(
+                    extension = ext,
+                    name = memberNames[ext] ?: ext,
+                    online = ws.isOnline(ext),
+                    availability = ws.getAvailability(ext),
+                )
+            }
         )
     }
 
@@ -286,14 +332,16 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
         talkLabel.text = getString(R.string.ptt_hold_to_talk)
     }
 
-    private fun onSpeakingChanged(speaking: String?) {
+    private fun onSpeakingChanged(speaking: PttPlaybackQueue.Item?) {
         runOnUiThread {
             if (recorder.isRecording) return@runOnUiThread
+            rosterAdapter.setSpeaking(speaking?.senderExt)
             if (speaking == null) {
                 statusLine.text = getString(R.string.ptt_idle)
                 resetButton()
             } else {
-                statusLine.text = getString(R.string.ptt_speaking, speaking)
+                val who = speaking.senderName.ifEmpty { speaking.senderExt }
+                statusLine.text = getString(R.string.ptt_speaking, who)
                 talkButton.setBackgroundResource(R.drawable.ptt_button_receiving)
             }
         }
@@ -324,8 +372,13 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
             }
             loaded.onSuccess { response ->
                 channels = response.channels.map {
-                    Channel(id = it.id, title = it.title, missed = it.missed)
+                    Channel(id = it.id, title = it.title, missed = it.missed, members = it.members)
                 }
+                // One map across all channels: the same person on two channels is the same
+                // person, and the server sends the same name for them either way.
+                memberNames = response.channels
+                    .flatMap { it.memberNames.entries }
+                    .associate { it.key to it.value }
                 renderChannels()
                 val dnd = response.availability == ChatWebSocketManager.AVAILABILITY_DND
                 dndSwitch.isChecked = dnd
@@ -361,6 +414,7 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
                     id: Long,
                 ) {
                     selectedChannel = channels.getOrNull(position)
+                    renderRoster()
                 }
 
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {
@@ -368,6 +422,7 @@ class PttActivity : BaseActivity(), com.mhrgl.aipbx.data.ChatEventListener {
                 }
             }
         selectedChannel = channels.firstOrNull()
+        renderRoster()
     }
 
     private fun toast(message: String) =

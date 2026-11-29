@@ -560,5 +560,10 @@
     <string name="ptt_no_channels">You are not on any push-to-talk channel yet</string>
     <string name="ptt_missed">%1$d missed</string>
     <string name="ptt_mic_permission">Push to talk needs the microphone</string>
+    <string name="ptt_member_you">%1$s (you)</string>
+    <string name="ptt_member_speaking">speaking</string>
+    <string name="ptt_member_listening">listening</string>
+    <string name="ptt_member_dnd">do not disturb</string>
+    <string name="ptt_member_offline">offline</string>
     <string name="ptt_offline">Not connected</string>
 </resources>

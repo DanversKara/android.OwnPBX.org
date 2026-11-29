@@ -461,7 +461,9 @@ data class PttChannel(
     @SerializedName("title") val title: String = "",
     @SerializedName("muted") val muted: Boolean = false,
     @SerializedName("missed") val missed: Int = 0,
-    @SerializedName("members") val members: List<String> = emptyList()
+    @SerializedName("members") val members: List<String> = emptyList(),
+    /** ext -> display name. Absent entries fall back to the extension itself. */
+    @SerializedName("member_names") val memberNames: Map<String, String> = emptyMap()
 )
 
 data class PttStatusResponse(

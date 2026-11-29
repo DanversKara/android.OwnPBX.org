@@ -17,7 +17,8 @@ import java.util.ArrayDeque
  * backlog costs no memory and a transmission that is never reached costs no download.
  */
 class PttPlaybackQueue(
-    private val onStateChanged: (speaking: String?) -> Unit = {},
+    /** The transmission being played, or null when the queue falls silent. */
+    private val onStateChanged: (speaking: Item?) -> Unit = {},
 ) {
 
     companion object {
@@ -90,7 +91,7 @@ class PttPlaybackQueue(
         }
 
         current = next
-        onStateChanged(next.senderName.ifEmpty { next.senderExt })
+        onStateChanged(next)
 
         try {
             val mp = MediaPlayer()
