@@ -50,6 +50,24 @@ class ChatWebSocketManager private constructor() {
     private val lastSeen = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /**
+     * ext -> "online" or "dnd". Separate from onlineExtensions, which answers a different
+     * question: online means a socket is connected, availability means the person is willing
+     * to be interrupted. Someone can be online and on do-not-disturb, and the roster has to
+     * show that as one state and not two contradictory icons.
+     *
+     * Absent means online. Nobody is hidden from their team because a presence event was
+     * missed; see AvailabilityService on the server for why that direction is the safe one.
+     */
+    private val availability = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * This phone's own extension, set by whoever connects (they have a Context; this
+     * singleton does not). Only used to apply an availability change locally before the
+     * server echoes it back, so a null here costs nothing but that momentary optimism.
+     */
+    @Volatile var selfExtension: String? = null
+
+    /**
      * Whether the user is looking at the app. The foreground service keeps the
      * socket open in the background; the server must not show the user online then.
      */
@@ -64,6 +82,30 @@ class ChatWebSocketManager private constructor() {
     }
 
     fun getLastSeen(ext: String?): String? = if (ext.isNullOrEmpty()) null else lastSeen[ext]
+
+    /** "online" or "dnd"; unknown people are online, never hidden. */
+    fun getAvailability(ext: String?): String =
+        if (ext.isNullOrEmpty()) AVAILABILITY_ONLINE else availability[ext] ?: AVAILABILITY_ONLINE
+
+    fun isDnd(ext: String?): Boolean = getAvailability(ext) == AVAILABILITY_DND
+
+    /**
+     * Tell the server this person is, or is not, taking push-to-talk.
+     *
+     * Applied locally at once rather than waiting for the echo: the switch has to feel
+     * immediate, and the server's broadcast will arrive and agree a moment later. If the
+     * socket is down the local value still changes so the icon is honest about what the
+     * user chose; the next connect sends the stored state again. The REST endpoint
+     * (/api/mobile/ptt.php) writes the same column, so neither path owns the truth.
+     */
+    fun setAvailability(state: String) {
+        val wanted = if (state == AVAILABILITY_DND) AVAILABILITY_DND else AVAILABILITY_ONLINE
+        selfExtension?.takeIf { it.isNotEmpty() }?.let { availability[it] = wanted }
+        webSocket?.send(JSONObject().apply {
+            put("action", "set_availability")
+            put("availability", wanted)
+        }.toString())
+    }
 
     fun isOnline(ext: String?): Boolean {
         if (ext.isNullOrEmpty()) return false
@@ -84,6 +126,10 @@ class ChatWebSocketManager private constructor() {
 
     companion object {
         private const val TAG = "ChatWSManager"
+
+        const val AVAILABILITY_ONLINE = "online"
+        const val AVAILABILITY_DND = "dnd"
+
         val instance: ChatWebSocketManager by lazy { ChatWebSocketManager() }
     }
 
@@ -146,7 +192,11 @@ class ChatWebSocketManager private constructor() {
         notifyConnectionState(false)
     }
 
-    fun sendMessage(convId: Int, msgType: String, message: String, attachmentUrl: String? = null, fileName: String? = null, fileSize: Long = 0, mimeType: String? = null, replyTo: Long = 0) {
+    /**
+     * durationMs is the length of an audio or push-to-talk clip. Sent so a missed-message
+     * list can show "0:07" without downloading the audio first; ignored for other types.
+     */
+    fun sendMessage(convId: Int, msgType: String, message: String, attachmentUrl: String? = null, fileName: String? = null, fileSize: Long = 0, mimeType: String? = null, replyTo: Long = 0, durationMs: Int = 0) {
         val payload = JSONObject().apply {
             put("action", "send_message")
             put("conversation_id", convId)
@@ -157,6 +207,7 @@ class ChatWebSocketManager private constructor() {
             if (fileSize > 0) put("file_size", fileSize)
             if (!mimeType.isNullOrEmpty()) put("mime_type", mimeType)
             if (replyTo > 0) put("reply_to", replyTo)
+            if (durationMs > 0) put("duration_ms", durationMs)
         }.toString()
 
         val sent = webSocket?.send(payload) ?: false
@@ -224,6 +275,9 @@ class ChatWebSocketManager private constructor() {
                             if (ext.isNotEmpty()) {
                                 if (isOnline) onlineExtensions.add(ext) else onlineExtensions.remove(ext)
                                 root.optString("last_seen").takeIf { it.isNotEmpty() }?.let { lastSeen[ext] = it }
+                                // Older servers send no availability; absent means online.
+                                root.optString("availability").takeIf { it.isNotEmpty() }
+                                    ?.let { availability[ext] = it }
                             }
                             for (l in listeners) l.onPresence(ext, isOnline)
                         }
@@ -239,6 +293,12 @@ class ChatWebSocketManager private constructor() {
                             }
                             root.optJSONObject("last_seen")?.let { seen ->
                                 seen.keys().forEach { k -> seen.optString(k).takeIf { it.isNotEmpty() }?.let { lastSeen[k] = it } }
+                            }
+                            // The snapshot carries the whole roster's availability, so the
+                            // channel list draws Online and DND in one pass instead of
+                            // showing everyone free and correcting itself a moment later.
+                            root.optJSONObject("availability")?.let { av ->
+                                av.keys().forEach { k -> av.optString(k).takeIf { it.isNotEmpty() }?.let { availability[k] = it } }
                             }
                             val wentOffline = onlineExtensions.filter { it !in snapshot }
                             onlineExtensions.retainAll(snapshot)
